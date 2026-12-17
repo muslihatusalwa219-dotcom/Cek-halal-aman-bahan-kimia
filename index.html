@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cek Halal & Aman - Kimia + Islam</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: linear-gradient(135deg, #0f4c3a 0%, #1a6b52 50%, #0d3d2e 100%);
+    min-height: 100vh; color: #222; padding: 20px;
+  }
+  .container { max-width: 760px; margin: 0 auto; }
+  header { text-align: center; color: #fff; margin-bottom: 25px; }
+  header h1 { font-size: 1.6rem; margin-bottom: 8px; }
+  header p { font-size: .9rem; opacity: .85; }
+  .card {
+    background: #fff; border-radius: 16px; padding: 22px;
+    box-shadow: 0 10px 30px rgba(0,0,0,.25); margin-bottom: 18px;
+  }
+  .search-box { display: flex; gap: 10px; }
+  input[type="text"] {
+    flex: 1; padding: 14px 16px; border: 2px solid #d0d0d0;
+    border-radius: 10px; font-size: 1rem; outline: none; transition: .2s;
+  }
+  input[type="text"]:focus { border-color: #1a6b52; }
+  button {
+    padding: 14px 22px; background: #1a6b52; color: #fff; border: none;
+    border-radius: 10px; font-size: 1rem; font-weight: 600;
+    cursor: pointer; transition: .2s;
+  }
+  button:hover { background: #0f4c3a; transform: translateY(-1px); }
+  button:active { transform: scale(.98); }
+  .suggestions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  .chip {
+    padding: 6px 12px; background: #e8f5f0; color: #0f4c3a;
+    border-radius: 20px; font-size: .82rem; cursor: pointer;
+    border: 1px solid #c4e3d8; transition: .2s;
+  }
+  .chip:hover { background: #c4e3d8; }
+  .result { display: none; }
+  .result.show { display: block; animation: fadeIn .3s ease; }
+  @keyframes fadeIn { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
+  .result-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+  .result-header h2 { font-size: 1.25rem; color: #0f4c3a; }
+  .result-header .kode { font-size: .8rem; color: #888; font-family: monospace; }
+  .badges { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+  .badge {
+    padding: 8px 14px; border-radius: 8px; font-size: .82rem;
+    font-weight: 700; display: inline-flex; align-items: center; gap: 6px;
+  }
+  .badge-halal { background: #d4f4e6; color: #0a6b44; }
+  .badge-haram { background: #fde2e2; color: #c0392b; }
+  .badge-syubhat { background: #fef3d4; color: #b8860b; }
+  .badge-aman { background: #e0f0fe; color: #1565c0; }
+  .badge-risiko { background: #ffe9d6; color: #d35400; }
+  .badge-bahaya { background: #ffd6d6; color: #b71c1c; }
+  .section { margin-bottom: 16px; }
+  .section h3 {
+    font-size: .85rem; text-transform: uppercase; letter-spacing: .05em;
+    color: #1a6b52; margin-bottom: 8px; border-left: 4px solid #1a6b52;
+    padding-left: 8px;
+  }
+  .section p { font-size: .95rem; line-height: 1.6; color: #333; }
+  .dalil {
+    background: #f0f7f4; border-radius: 10px; padding: 14px;
+    border-left: 4px solid #1a6b52; font-size: .9rem; line-height: 1.6;
+  }
+  .dalil .arab {
+    font-size: 1.15rem; text-align: right; direction: rtl;
+    font-family: 'Traditional Arabic', serif; margin-bottom: 8px; color: #0f4c3a;
+  }
+  .dalil .ref { font-size: .8rem; color: #666; font-style: italic; margin-top: 6px; }
+  .warning {
+    background: #fff8e1; border: 1px solid #ffe082; border-radius: 10px;
+    padding: 12px; font-size: .85rem; color: #795548; margin-top: 10px;
+  }
+  .not-found { color: #c0392b; font-size: .95rem; }
+  footer { text-align: center; color: rgba(255,255,255,.7); font-size: .75rem; padding: 20px 0; line-height: 1.5; }
+  @media (max-width: 520px) {
+    .search-box { flex-direction: column; }
+    header h1 { font-size: 1.3rem; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>🕌 Cek Halal & Aman</h1>
+    <p>Bahan Kimia Skincare & Makanan — Perspektif Sains + Islam</p>
+  </header>
+
+  <div class="card">
+    <div class="search-box">
+      <input type="text" id="input" placeholder="Ketik nama bahan (contoh: gelatin, alkohol, paraben...)" autocomplete="off">
+      <button onclick="cari()">🔍 Cek</button>
+    </div>
+    <div class="suggestions" id="suggestions"></div>
+  </div>
+
+  <div class="card result" id="result"></div>
+
+  <footer>
+    ⚠️ Aplikasi edukasi. Keputusan akhir tetap rujuk label halal resmi (BPJPH/MUI),<br>
+    dokter, & ahli gizi. Data bersifat informatif, bukan fatwa.
+  </footer>
+</div>
+
+<script>
+/* ============================================================
+   DATABASE BAHAN (sumber: referensi halal MUI, FDA, EWG)
+   ============================================================ */
+const DB = {
+  "gelatin": {
+    nama: "Gelatin",
+    kode: "E441 / INS 441",
+    halal: "syubhat",
+    keamanan: "aman",
+    deskripsi: "Protein hasil hidrolisis kolagen hewani. Umumnya dari kulit/tulang babi atau sapi. Digunakan di permen, kapsul, jelly, kosmetik.",
+    dalil: "Yang diharamkan bagimu: bangkai, darah, daging babi... (QS. Al-Baqarah: 173). Jika gelatin berasal dari babi atau hewan non-sembelih syar'i, maka haram. Gelatin sapi yang disembelih syar'i = halal.",
+    catatan: "Cari label 'halal gelatin' atau gelatin dari tumbuhan (agar-agar, pektin, karagenan)."
+  },
+  "alkohol": {
+    nama: "Alkohol / Etanol",
+    kode: "E1510",
+    halal: "syubhat",
+    keamanan: "risiko",
+    deskripsi: "Etanol (C2H5OH). Dalam kosmetik sebagai pelarut, dalam makanan sebagai perisa. Fatwa MUI: alkohol dari industri kimia (bukan khamr) boleh digunakan dalam produk luar tubuh; untuk konsumsi perlu kajian.",
+    dalil: "Sesungguhnya khamr, judi... adalah perbuatan keji (QS. Al-Ma'idah: 90). Namun ulama membedakan khamr (minuman memabukkan) dengan alkohol industri. Kosmetik luar tubuh lebih longgar; makanan/minuman lebih ketat.",
+    catatan: "Untuk skincare (pemakaian luar) umumnya diperbolehkan. Untuk konsumsi, hindari atau cari produk tanpa alkohol."
+  },
+  "babydi": { nama: "Babi / Turunan Babi", kode: "-", halal: "haram", keamanan: "aman", deskripsi: "Segala turunan babi: lemak (lard), gelatin, enzim, kolagen. Dinyatakan haram secara mutlak.", dalil: "Diharamkan bagimu (memakan) bangkai, darah, daging babi (QS. Al-Baqarah: 173).", catatan: "Wajib dihindari dalam makanan maupun skincare." },
+  "paraben": {
+    nama: "Paraben (Metil/Propil/Butil Paraben)",
+    kode: "E218-E219",
+    halal: "halal",
+    keamanan: "risiko",
+    deskripsi: "Pengawet sintetik. Dari segi sumber = halal (bahan kimia sintetis). Namun isu keamanan: diduga mengganggu endokrin (estrogenik) meski kadar kosmetik masih dianggap aman oleh BPOM.",
+    dalil: "Allah menghalalkan yang baik (thayyib) dan mengharamkan yang buruk (khabits) — QS. Al-A'raf: 157. Prinsip thayyib mencakup keamanan bagi tubuh.",
+    catatan: "Halal secara zat, tapi bagi yang sensitif bisa pilih paraben-free. Bukan haram."
+  },
+  "sls": {
+    nama: "SLS / Sodium Lauryl Sulfate",
+    kode: "-",
+    halal: "halal",
+    keamanan: "risiko",
+    deskripsi: "Surfaktan (pembusa) sintetis. Tidak berasal dari hewani, sehingga halal. Bisa iritasi kulit sensitif.",
+    dalil: "Hukum asal segala sesuatu adalah mubah (kaidah fiqh). Selama tidak ada unsur haram, bahan sintetis halal.",
+    catatan: "Aman untuk kulit normal; hindari jika kulit sensitif/eczema."
+  },
+  "gliserin": {
+    nama: "Gliserin / Gliserol",
+    kode: "E422",
+    halal: "syubhat",
+    keamanan: "aman",
+    deskripsi: "Humektan. Bisa berasal dari lemak hewani (termasuk babi) atau nabati. Sumber harus dicek.",
+    dalil: "Prinsip: jika sumber tidak jelas, kembali ke asal (kaidah istishab). Cari yang bersertifikat halal.",
+    catatan: "Pilih 'vegetable glycerin' atau bersertifikat halal."
+  },
+  "kolagen": {
+    nama: "Kolagen",
+    kode: "-",
+    halal: "syubhat",
+    keamanan: "aman",
+    deskripsi: "Protein struktural dari kulit/tulang hewan (sapi, babi, ikan). Banyak di skincare & suplemen.",
+    dalil: "Sumber hewani wajib jelas status sembelihannya. Kolagen babi = haram; kolagen ikan/sapi halal = boleh.",
+    catatan: "Cari marine collagen atau bovine halal-certified."
+  },
+  "karmin": {
+    nama: "Karmin / Cochineal (E120)",
+    kode: "E120",
+    halal: "syubhat",
+    keamanan: "aman",
+    deskripsi: "Pewarna merah dari serangga Cochineal. Sebagian ulama (Syafi'iyah) membolehkan serangga tertentu; sebagian mengharamkan.",
+    dalil: "Perbedaan pendapat ulama tentang serangga. Madzhab Syafi'i menghalalkan serangga yang tidak membahayakan. Banyak lembaga halal internasional mengharamkan.",
+    catatan: "Status syubhat — banyak sertifikasi halal menolak. Pilih pewarna nabati (bit, annatto)."
+  },
+  "aspartam": {
+    nama: "Aspartam",
+    kode: "E951",
+    halal: "halal",
+    keamanan: "risiko",
+    deskripsi: "Pemanis buatan. Secara sumber halal (kimia sintetis). Isu keamanan: kontroversi fenilketonuria (PKU) & laporan WHO 2023 (kemungkinan karsinogen kelompok 2B — perlu kajian lanjut).",
+    dalil: "Prinsip thayyib (baik) & tidak memudharatkan (la dharara wa la dhirar). Konsumsi berlebihan patut dihindari.",
+    catatan: "Aman dalam batas ADI (40mg/kg BB). Hindari jika PKU."
+  },
+  "msg": {
+    nama: "MSG / Monosodium Glutamat",
+    kode: "E621",
+    halal: "halal",
+    keamanan: "aman",
+    deskripsi: "Penguat rasa. Sumber sintetis/fermentasi — umumnya halal. Aman dalam kadar normal (BPOM & FDA).",
+    dalil: "Hukum asal makanan adalah halal selama tidak ada dalil pengharaman (kaidah al-ashlu fil asyya' al-ibahah).",
+    catatan: "Aman, batasi konsumsi berlebihan."
+  },
+  "vitamin_e": {
+    nama: "Vitamin E / Tokoferol",
+    kode: "E307",
+    halal: "syubhat",
+    keamanan: "aman",
+    deskripsi: "Antioksidan. Bisa dari nabati (halal) atau hasil hidrolisis lemak hewani. Cek sumber.",
+    dalil: "Prinsip kejelasan sumber (tayyib).",
+    catatan: "Umumnya dari nabati; cari 'vegetable-derived'."
+  },
+  "titanium_dioxide": {
+    nama: "Titanium Dioxide",
+    kode: "E171",
+    halal: "halal",
+    keamanan: "risiko",
+    deskripsi: "Pewarna putih & UV filter. Sintetis mineral — halal. Isu keamanan: EU melarang E171 dalam makanan (2022) karena potensi genotoksisitas; pada kosmetik (topikal) masih dianggap aman.",
+    dalil: "Thayyib & tidak memudharatkan.",
+    catatan: "Topikal aman; hindari konsumsi (E171 makanan) sesuai EU."
+  },
+  "lard": {
+    nama: "Lard / Lemak Babi",
+    kode: "-",
+    halal: "haram",
+    keamanan: "aman",
+    deskripsi: "Lemak dari jaringan babi. Sering dipakai sebagai basis kosmetik/makanan tanpa label jelas.",
+    dalil: "QS. Al-Baqarah: 173 — daging babi haram.",
+    catatan: "Wajib dihindari."
+  },
+  "carmine": { // alias
+    nama: "Carmine", kode: "E120", halal: "syubhat", keamanan: "aman",
+    deskripsi: "Nama lain Karmin (pewarna serangga).", dalil: "Lihat Karmin.", catatan: "Pilih pewarna nabati."
+  },
+  "beeswax": {
+    nama: "Beeswax / Lilin Lebah",
+    kode: "E901",
+    halal: "halal",
+    keamanan: "aman",
+    deskripsi: "Lilin dari sarang lebah. Halal selama lebah tidak diberi makanan najis.",
+    dalil: "Lebah disebut dalam Al-Qur'an sebagai hewan yang menghasilkan syifa (QS. An-Nahl: 68-69).",
+    catatan: "Aman & halal."
+  },
+  "carmine_": {nama:"", kode:"", halal:"", keamanan:"", deskripsi:"", dalil:"", catatan:""}
+};
+
+/* Data alias pencarian */
+const ALIAS = {
+  "e441":"gelatin","e422":"gliserin","glycerin":"gliserin","e120":"karmin","cochineal":"karmin",
+  "etanol":"alkohol","ethanol":"alkohol","lard":"lard","babi":"babydi","pork":"babydi",
+  "sodium lauryl sulfate":"sls","sls":"sls","monosodium glutamat":"msg","tokoferol":"vitamin_e",
+  "e307":"vitamin_e","e171":"titanium_dioxide","titanium":"titanium_dioxide","lilin lebah":"beeswax",
+  "e901":"beeswax","e951":"aspartam","e621":"msg","e218":"paraben","propilparaben":"paraben",
+  "metilparaben":"paraben","butilparaben":"paraben","e219":"paraben","karmin":"karmin","e120":"karmin",
+  "gelatin babi":"gelatin","e951 aspartam":"aspartam"
+};
+
+/* ============================================================ */
+function cari() {
+  const raw = document.getElementById('input').value.trim().toLowerCase();
+  const res = document.getElementById('result');
+  if (!raw) { res.className = 'card result'; return; }
+
+  let key = raw;
+  if (!DB[key] && ALIAS[key]) key = ALIAS[key];
+  // coba partial match
+  if (!DB[key]) {
+    const found = Object.keys(DB).find(k => k.includes(raw) || (DB[k].nama||'').toLowerCase().includes(raw));
+    if (found) key = found;
+  }
+
+  const d = DB[key];
+  if (!d) {
+    res.className = 'card result show';
+    res.innerHTML = `<p class="not-found">❌ Bahan "<b>${raw}</b>" belum ada di database.<br><br>
+    Coba kata kunci lain: gelatin, alkohol, paraben, SLS, gliserin, kolagen, karmin, aspartam, MSG, lard, dll.</p>`;
+    return;
+  }
+
+  const hLabel = {halal:'✅ HALAL', syubhat:'⚠️ SYUBHAT', haram:'❌ HARAM'}[d.halal];
+  const hClass = {halal:'badge-halal', syubhat:'badge-syubhat', haram:'badge-haram'}[d.halal];
+  const kLabel = {aman:'🟢 AMAN', risiko:'🟡 PERLU PERHATIAN', bahaya:'🔴 BAHAYA'}[d.keamanan];
+  const kClass = {aman:'badge-aman', risiko:'badge-risiko', bahaya:'badge-bahaya'}[d.keamanan];
+
+  res.className = 'card result show';
+  res.innerHTML = `
+    <div class="result-header">
+      <h2>${d.nama}</h2>
+      <span class="kode">${d.kode || ''}</span>
+    </div>
+    <div class="badges">
+      <span class="badge ${hClass}">${hLabel}</span>
+      <span class="badge ${kClass}">${kLabel}</span>
+    </div>
+    <div class="section">
+      <h3>📖 Penjelasan Bahan</h3>
+      <p>${d.deskripsi || '-'}</p>
+    </div>
+    <div class="section">
+      <h3>🕋 Dasar Hukum / Dalil</h3>
+      <div class="dalil">
+        ${d.dalil || '-'}
+      </div>
+    </div>
+    <div class="section">
+      <h3>🔬 Catatan Keamanan</h3>
+      <p>${d.catatan || '-'}</p>
+    </div>
+    <div class="warning">
+      ⚠️ <b>Disclaimer:</b> Hasil ini bersifat edukatif. Untuk keputusan halal resmi, cek sertifikat BPJPH/MUI pada kemasan. Untuk keamanan, konsultasi dokter/ahli gizi.
+    </div>
+  `;
+  res.scrollIntoView({behavior:'smooth', block:'nearest'});
+}
+
+/* Saran cepat */
+const chips = ["Gelatin","Alkohol","Paraben","SLS","Gliserin","Kolagen","Karmin","Aspartam","MSG","Lard","Beeswax","E171"];
+document.getElementById('suggestions').innerHTML =
+  chips.map(c => `<span class="chip" onclick="document.getElementById('input').value='${c}';cari()">${c}</span>`).join('');
+
+/* Enter key */
+document.getElementById('input').addEventListener('keydown', e => { if(e.key==='Enter') cari(); });
+</script>
+</body>
+</html>
